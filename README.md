@@ -1,5 +1,4 @@
-# plaud-browser-patch
-
+# Fix Plaud's automatic recording
 Make **Plaud Desktop on macOS** start recording automatically for calls in browsers it doesn't recognise.
 
 > Unofficial. Not affiliated with or endorsed by PLAUD. This changes a file inside Plaud.app on your Mac. Read [What it changes](#what-it-changes) first and use it at your own risk.
