@@ -61,6 +61,11 @@ BACKUP_DIR = os.environ.get("PLAUD_PATCH_BACKUP_DIR") or os.path.expanduser("~/.
 APP_DIRS = ["/Applications", os.path.expanduser("~/Applications"), "/Applications/Setapp"]
 FUSE_SENTINEL = b"dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX"
 ASAR_INTEGRITY_FUSE = 4  # index of EnableEmbeddedAsarIntegrityValidation
+# Plaud Desktop versions this script was checked against. It also runs on other versions, as
+# long as every safety check in parse() still recognises Plaud's code.
+TESTED_PLAUD_VERSIONS = ("1.3.14", "4.5.0")
+# Plaud's matching rule: loop over the list, take the first key contained in the app's name.
+RULE_RE = re.compile(rb"for \(const (\w+) of knownAppNames\) \{\s*if \(([\w.]+?)(\.toLowerCase\(\))?\.includes\(\1\[0\]\)\)")
 ENTRY_RE = re.compile(rb'\[\s*"([^"\\\n]+)"\s*,\s*"([^"\\\n]+)"\s*\]')
 
 
@@ -100,6 +105,22 @@ class Plaud:
         return fuses[ASAR_INTEGRITY_FUSE] == ord("1")
 
 
+def matches_lowercased_name(data):
+    """True if Plaud still checks whether the lowercased app name contains a list key.
+
+    1.3.14 lowercases inside the loop:   if (x.appName.toLowerCase().includes(pair[0]))
+    4.5.0 lowercases just before it:     const lower = name.toLowerCase(); ... if (lower.includes(pair[0]))
+    """
+    rules = list(RULE_RE.finditer(data))
+    if len(rules) != 1:
+        return False
+    rule = rules[0]
+    if rule.group(3):
+        return True
+    before = data[max(0, rule.start() - 200):rule.start()]
+    return re.search(rb"const " + re.escape(rule.group(2)) + rb" = [\w.]+\.toLowerCase\(\);\s*$", before) is not None
+
+
 def parse(data):
     """Find Plaud's app-name list and the rules around it. Exits if the code changed shape."""
     start = data.find(b"const knownAppNames")
@@ -119,7 +140,7 @@ def parse(data):
     if not entries:
         die("Plaud's app-name list is empty or unreadable. Nothing changed.")
 
-    if b".toLowerCase().includes(knownAppPair[0])" not in data:
+    if not matches_lowercased_name(data):
         die("Plaud no longer matches app names the way this script expects. Nothing changed.")
     m = re.search(rb"const browserAppNames = \[([^\]]*)\]", data)
     browsers = [b.decode() for b in re.findall(rb'"([^"]+)"', m.group(1))] if m else []
@@ -293,6 +314,8 @@ def cmd_status(plaud):
     ours = [e["key"] for e in entries if is_ours(e)]
     fuse = plaud.asar_integrity_check_on()
     print(f"Plaud {plaud.version} at {plaud.app}")
+    print(f"  tested with this version: {'yes' if plaud.version in TESTED_PLAUD_VERSIONS else 'no'}"
+          f" (tested: {', '.join(TESTED_PLAUD_VERSIONS)})")
     print(f"  patched browsers: {', '.join(ours) if ours else 'none'}")
     print(f"  free slots: {sum(1 for e in entries if is_slot(e))}")
     print(f"  backup: {plaud.backup if os.path.isfile(plaud.backup) else 'none'}")
@@ -319,6 +342,10 @@ def cmd_apply(plaud, names, dry_run, rerun_cmd):
     current = plaud.read()
     base = original_bytes(plaud, current)
     entries, browsers = parse(base)
+
+    if plaud.version not in TESTED_PLAUD_VERSIONS:
+        print(f"  note: not tested with Plaud {plaud.version} (tested: {', '.join(TESTED_PLAUD_VERSIONS)}), "
+              "but its code passes this script's checks")
 
     resolved = []
     for n in names:

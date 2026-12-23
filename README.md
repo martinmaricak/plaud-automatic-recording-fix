@@ -20,8 +20,17 @@ Plaud's list includes a few Windows-only entries, such as `"tblive.exe"`, that c
 
 ## Requirements
 
-- macOS with Plaud Desktop. Tested with Plaud Desktop **1.3.14** on macOS 26.
+- macOS with Plaud Desktop, in one of the [tested versions](#tested-plaud-versions). Tested on macOS 26.
 - `python3` (3.9 or newer). If it's missing, macOS offers to install Apple's command line tools the first time you run it.
+
+## Tested Plaud versions
+
+| Plaud Desktop | Patch applies and restores | Patched Plaud starts | Real calls recorded automatically |
+|---|---|---|---|
+| **4.5.0** | yes | yes | not confirmed yet |
+| **1.3.14** | yes | yes | yes |
+
+`python3 plaud-browser-patch.py --status` shows your Plaud version and whether it's a tested one. On any other version the script still checks Plaud's code before it writes. It goes ahead with a note if everything looks as expected, and otherwise stops without changing anything.
 
 ## Use
 
@@ -35,7 +44,7 @@ python3 plaud-browser-patch.py --restore              # put back Plaud's origina
 
 Name each browser by its app name (`Dia`), its `.app` path, or the exact process name. Then quit Plaud (menu bar icon → Quit) and open it again.
 
-Running it again with a different list of browsers replaces the earlier choice. Plaud 1.3.14 has room for **4** extra browsers.
+Running it again with a different list of browsers replaces the earlier choice. Both tested versions have room for **4** extra browsers.
 
 ### macOS may block it: App Management
 
